@@ -20,17 +20,17 @@ const categoryImages = [
 ];
 
 function Stars({ value }: { value: number }) {
-  return <span aria-label={`${value} estrellas`} className="text-amber-400">{"★★★★★".slice(0, Math.round(value))}<span className="text-zinc-300">{"★★★★★".slice(Math.round(value))}</span></span>;
+  return <span aria-label={`${value} estrellas`} className="text-blue-500">{"★★★★★".slice(0, Math.round(value))}<span className="text-zinc-300">{"★★★★★".slice(Math.round(value))}</span></span>;
 }
 
 function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
   return (
     <Link to={`/restaurants/${restaurant.id}`} className="group block">
-      <Card className="overflow-hidden border-orange-100 bg-white/90 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+      <Card className="overflow-hidden border-blue-100 bg-white/90 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
         <div className="relative h-48 overflow-hidden">
           <img src={restaurant.coverImageUrl} alt={restaurant.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
           <Badge className="absolute left-3 top-3 bg-white/90 text-zinc-900 hover:bg-white">{restaurant.cuisineType}</Badge>
-          {restaurant.status === "pending" && <Badge className="absolute right-3 top-3 bg-amber-100 text-amber-800">Pendiente</Badge>}
+          {restaurant.status === "pending" && <Badge className="absolute right-3 top-3 bg-blue-100 text-blue-800">Pendiente</Badge>}
         </div>
         <CardContent className="space-y-3 p-5">
           <div className="flex items-start justify-between gap-4">
@@ -38,7 +38,7 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
               <h3 className="text-xl font-bold text-zinc-950">{restaurant.name}</h3>
               <p className="text-sm text-zinc-500">{restaurant.city} · {restaurant.priceRange}</p>
             </div>
-            <div className="rounded-2xl bg-orange-50 px-3 py-2 text-right text-sm font-bold text-orange-700">{restaurant.avgRating.toFixed(1)}</div>
+            <div className="rounded-2xl bg-blue-50 px-3 py-2 text-right text-sm font-bold text-blue-700">{restaurant.avgRating.toFixed(1)}</div>
           </div>
           <p className="line-clamp-2 text-sm text-zinc-600">{restaurant.description}</p>
           <div className="flex items-center justify-between text-sm">
@@ -87,11 +87,11 @@ export default function HomePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#FFF8F0] text-zinc-900">
+    <main className="min-h-screen bg-[#EFF6FF] text-zinc-900">
       {/* @section: top-navigation */}
-      <header className="sticky top-0 z-30 border-b border-orange-100 bg-[#FFF8F0]/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-blue-100 bg-[#EFF6FF]/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-          <Link to="/" className="flex items-center gap-2 text-2xl font-black tracking-tight"><span className="rounded-2xl bg-[#FF6B2B] px-2 py-1 text-white">Food</span>Review</Link>
+          <Link to="/" className="flex items-center gap-2 text-2xl font-black tracking-tight"><span className="rounded-2xl bg-[#2563EB] px-2 py-1 text-white">Food</span>Review</Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold md:flex">
             <a href="#explorar">Explorar</a>
             <a href="#categorias">Categorías</a>
@@ -106,19 +106,19 @@ export default function HomePage() {
 
       {/* @section: hero-search */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0"><img src={heroImage} alt="Interior elegante de restaurante" className="h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-r from-zinc-950/85 via-zinc-950/55 to-orange-900/20" /></div>
+        <div className="absolute inset-0"><img src={heroImage} alt="Interior elegante de restaurante" className="h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-r from-zinc-950/85 via-zinc-950/55 to-blue-900/20" /></div>
         <div className="relative mx-auto grid min-h-[620px] max-w-7xl items-center gap-10 px-4 py-20 lg:grid-cols-[1.1fr_.9fr]">
           <div className="max-w-3xl animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <Badge className="mb-5 bg-orange-500/95 text-white hover:bg-orange-500">Reseñas reales · favoritos · fotos</Badge>
+            <Badge className="mb-5 bg-blue-500/95 text-white hover:bg-blue-500">Reseñas reales · favoritos · fotos</Badge>
             <h1 className="text-5xl font-black leading-tight text-white md:text-7xl">Encuentra el restaurante perfecto antes de reservar.</h1>
-            <p className="mt-6 max-w-2xl text-lg text-orange-50">FoodReview combina filtros rápidos, valoraciones por estrellas, fotos de la comunidad y perfiles para guardar tus mesas favoritas.</p>
+            <p className="mt-6 max-w-2xl text-lg text-blue-50">FoodReview combina filtros rápidos, valoraciones por estrellas, fotos de la comunidad y perfiles para guardar tus mesas favoritas.</p>
             <form onSubmit={onSearch} className="mt-8 rounded-[2rem] bg-white p-3 shadow-2xl md:flex">
               <Input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Buscar por nombre, plato o dirección..." className="h-14 border-0 text-base shadow-none focus-visible:ring-0" />
-              <Button className="h-14 rounded-2xl bg-[#FF6B2B] px-8 text-base hover:bg-orange-600">Buscar</Button>
+              <Button className="h-14 rounded-2xl bg-[#2563EB] px-8 text-base hover:bg-blue-700">Buscar</Button>
             </form>
           </div>
           <div className="hidden rounded-[2rem] border border-white/20 bg-white/15 p-5 text-white shadow-2xl backdrop-blur md:block">
-            <p className="text-sm uppercase tracking-[0.3em] text-orange-100">Flujo MVP</p>
+            <p className="text-sm uppercase tracking-[0.3em] text-blue-100">Flujo MVP</p>
             <ol className="mt-5 space-y-4 text-lg font-semibold">
               <li>1. Regístrate o entra con tu cuenta.</li>
               <li>2. Filtra por ciudad, cocina y puntuación.</li>
@@ -132,7 +132,7 @@ export default function HomePage() {
       {/* @section: category-gallery */}
       <section id="categorias" className="mx-auto max-w-7xl px-4 py-14">
         <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div><p className="font-bold text-[#FF6B2B]">Categorías populares</p><h2 className="text-3xl font-black md:text-4xl">Sabores para cada plan</h2></div>
+          <div><p className="font-bold text-[#2563EB]">Categorías populares</p><h2 className="text-3xl font-black md:text-4xl">Sabores para cada plan</h2></div>
           <p className="max-w-xl text-zinc-600">Fotos reales para inspirarte: italiana, japonesa, mexicana, española y americana.</p>
         </div>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
@@ -147,7 +147,7 @@ export default function HomePage() {
 
       {/* @section: restaurant-filters */}
       <section id="explorar" className="mx-auto max-w-7xl px-4 pb-20">
-        <div className="rounded-[2rem] border border-orange-100 bg-white p-5 shadow-sm">
+        <div className="rounded-[2rem] border border-blue-100 bg-white p-5 shadow-sm">
           <div className="grid gap-4 md:grid-cols-5">
             <div><Label>Ciudad</Label><Select value={filters.city} onValueChange={(v) => setFilters({ ...filters, city: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{cities.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>Cocina</Label><Select value={filters.cuisine} onValueChange={(v) => setFilters({ ...filters, cuisine: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{cuisines.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></div>
@@ -157,7 +157,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {loading ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-80 animate-pulse rounded-[1.5rem] bg-orange-100" />) : restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} />)}
+          {loading ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-80 animate-pulse rounded-[1.5rem] bg-blue-100" />) : restaurants.map((restaurant) => <RestaurantCard key={restaurant.id} restaurant={restaurant} />)}
         </div>
       </section>
     </main>

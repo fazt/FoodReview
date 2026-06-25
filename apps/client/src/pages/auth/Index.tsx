@@ -93,8 +93,8 @@ const AuthPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FFF8F0] p-4">
-      <Card className="w-full max-w-sm border-orange-100 shadow-xl">
+    <div className="min-h-screen flex items-center justify-center bg-[#EFF6FF] p-4">
+      <Card className="w-full max-w-sm border-blue-100 shadow-xl">
         <CardHeader>
           <CardTitle>{mode === "signup" ? "Crear cuenta" : "Bienvenido de nuevo"}</CardTitle>
           <CardDescription>
