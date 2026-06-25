@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth";
+import { authClient, getDemoSessionUser, isDemoSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,15 +9,16 @@ import { adminDeleteRestaurant, adminSetReviewStatus, adminUpdateRestaurant, get
 
 export default function AdminPage() {
   const { data: session, isPending } = authClient.useSession();
-  const sessionUser = session?.user as (typeof session extends { user: infer U } ? U : unknown) & { role?: string } | undefined;
+  const demoUser = getDemoSessionUser();
+  const sessionUser = demoUser ?? (session?.user as (typeof session extends { user: infer U } ? U : unknown) & { role?: string } | undefined);
   const [data, setData] = useState<{ restaurants: Restaurant[]; reviews: any[]; users: any[] } | null>(null);
 
   const load = () => getAdminDashboard().then(setData).catch((error) => toast.error(error instanceof Error ? error.message : "No se pudo cargar admin"));
   useEffect(() => { if (sessionUser?.role === "admin") load(); }, [sessionUser?.role]);
 
-  if (isPending) return <div className="min-h-screen bg-[#FFF8F0] p-8">Cargando...</div>;
-  if (!session?.user) return <Navigate to="/auth" replace />;
-  if (sessionUser?.role !== "admin") return <Navigate to="/" replace />;
+  if (isPending && !isDemoSession()) return <div className="min-h-screen bg-[#FFF8F0] p-8">Cargando...</div>;
+  if (!sessionUser) return <Navigate to="/auth" replace />;
+  if (sessionUser.role !== "admin") return <Navigate to="/" replace />;
 
   const approve = async (r: Restaurant) => { await adminUpdateRestaurant(r.id, { status: "approved" }); toast.success("Restaurante aprobado"); load(); };
   const removeRestaurant = async (r: Restaurant) => { await adminDeleteRestaurant(r.id); toast.success("Restaurante eliminado"); load(); };

@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { toast } from "sonner";
-import { authClient } from "@/lib/auth";
+import { authClient, getDemoSessionUser, isDemoSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,17 +10,19 @@ import { getProfile, updateProfile, type Restaurant } from "@/lib/foodreview";
 
 export default function ProfilePage() {
   const { data: session, isPending } = authClient.useSession();
+  const demoUser = getDemoSessionUser();
+  const sessionUser = demoUser ?? session?.user;
   const [profile, setProfile] = useState<any>(null);
   const [form, setForm] = useState({ name: "", city: "", avatarUrl: "" });
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!sessionUser) return;
     getProfile().then((data) => { setProfile(data); setForm({ name: data.user.name, city: data.user.city, avatarUrl: data.user.avatarUrl }); })
       .catch((error) => toast.error(error instanceof Error ? error.message : "No se pudo cargar el perfil"));
-  }, [session?.user]);
+  }, [sessionUser]);
 
-  if (isPending) return <div className="min-h-screen bg-[#FFF8F0] p-8">Cargando...</div>;
-  if (!session?.user) return <Navigate to="/auth" replace />;
+  if (isPending && !isDemoSession()) return <div className="min-h-screen bg-[#FFF8F0] p-8">Cargando...</div>;
+  if (!sessionUser) return <Navigate to="/auth" replace />;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();

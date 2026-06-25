@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { authClient, setAuthToken } from "@/lib/auth";
+import { authClient, isDemoSession, setAuthToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +35,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const AuthPage = () => {
   const navigate = useNavigate();
   const { data: session, isPending } = authClient.useSession();
+  const hasDemoSession = isDemoSession();
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -43,7 +44,7 @@ const AuthPage = () => {
   const [submitting, setSubmitting] = useState(false);
 
   // (1) Loading: the token-based session check has not resolved yet.
-  if (isPending) {
+  if (isPending && !hasDemoSession) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -52,7 +53,7 @@ const AuthPage = () => {
   }
 
   // (2) Reverse guard: already authenticated -> leave the login route.
-  if (session?.user) {
+  if (session?.user || hasDemoSession) {
     return <Navigate to="/" replace />;
   }
 

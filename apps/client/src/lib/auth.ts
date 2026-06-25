@@ -58,6 +58,24 @@ export function clearAuthToken() {
   removeStoredToken();
 }
 
+export function getDemoSessionUser() {
+  const token = getAuthToken();
+
+  if (token === "demo-admin-token") {
+    return { id: "admin-demo", name: "Admin FoodReview", email: "admin@foodreview.com", role: "admin" as const };
+  }
+
+  if (token === "demo-user-token") {
+    return { id: "user-demo", name: "Laura Gourmet", email: "user@foodreview.com", role: "user" as const };
+  }
+
+  return null;
+}
+
+export function isDemoSession() {
+  return getDemoSessionUser() !== null;
+}
+
 export function syncAuthTokenFromResult(result: AuthResultWithToken) {
   const token = result?.data?.token || getAuthToken();
 

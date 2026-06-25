@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { authClient, clearAuthToken } from "@/lib/auth";
+import { authClient, clearAuthToken, getDemoSessionUser, isDemoSession } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,7 +54,8 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
 export default function HomePage() {
   const navigate = useNavigate();
   const { data: session } = authClient.useSession();
-  const sessionUser = session?.user as (typeof session extends { user: infer U } ? U : unknown) & { role?: string } | undefined;
+  const demoUser = getDemoSessionUser();
+  const sessionUser = demoUser ?? (session?.user as (typeof session extends { user: infer U } ? U : unknown) & { role?: string } | undefined);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ q: "", city: "Todos", cuisine: "Todos", price: "Todos", minRating: "" });
@@ -78,7 +79,9 @@ export default function HomePage() {
   };
 
   const signOut = async () => {
-    await authClient.signOut();
+    if (!isDemoSession()) {
+      await authClient.signOut();
+    }
     clearAuthToken();
     toast.success("Sesión cerrada");
   };
@@ -96,7 +99,7 @@ export default function HomePage() {
             {sessionUser?.role === "admin" && <Link to="/admin">Admin</Link>}
           </nav>
           <div className="flex items-center gap-2">
-            {session?.user ? <Button variant="outline" onClick={signOut}>Salir</Button> : <Button onClick={() => navigate("/auth")}>Entrar</Button>}
+            {sessionUser ? <Button variant="outline" onClick={signOut}>Salir</Button> : <Button onClick={() => navigate("/auth")}>Entrar</Button>}
           </div>
         </div>
       </header>
