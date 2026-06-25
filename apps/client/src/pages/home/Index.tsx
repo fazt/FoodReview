@@ -95,6 +95,7 @@ export default function HomePage() {
           <nav className="hidden items-center gap-6 text-sm font-semibold md:flex">
             <a href="#explorar">Explorar</a>
             <a href="#categorias">Categorías</a>
+            <Link to="/contacto">Contacto</Link>
             {sessionUser && <Link to="/profile">Mi perfil</Link>}
             {sessionUser?.role === "admin" && <Link to="/admin">Admin</Link>}
           </nav>

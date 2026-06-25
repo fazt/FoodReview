@@ -1,11 +1,13 @@
 {
   "version": 1,
   "source": "src/App.tsx",
-  "generatedAt": "2026-06-25T17:48:27.299Z",
+  "generatedAt": "2026-06-25T17:55:39.081Z",
   "routes": [
     "/",
     "/admin",
     "/auth",
+    "/contact",
+    "/contacto",
     "/profile"
   ]
 }
