@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FoodReview — Reseñas de restaurantes con estrellas y favoritos</title>
+    <meta name="description" content="FoodReview permite descubrir restaurantes, filtrar por ciudad y cocina, publicar reseñas con estrellas y guardar favoritos." />
+    <meta name="author" content="FoodReview" />
+
+    <meta property="og:title" content="FoodReview — Reseñas de restaurantes con estrellas y favoritos" />
+    <meta property="og:description" content="Descubre restaurantes, lee reseñas reales, publica tus valoraciones y guarda tus mesas favoritas." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/images/hero_restaurant_3.jpeg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FoodReview — Reseñas de restaurantes" />
+    <meta name="twitter:description" content="Filtra restaurantes, publica reseñas y guarda favoritos en FoodReview." />
+    <script id="structured-data-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "FoodReview",
+        "description": "FoodReview permite descubrir restaurantes, filtrar por ciudad y cocina, publicar reseñas con estrellas y guardar favoritos.",
+        "url": "__SITE_URL__"
+      }
+    </script>
+  </head>
+
+  <body>
+    <script src="./app-config.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
