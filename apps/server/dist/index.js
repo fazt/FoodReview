@@ -44527,6 +44527,30 @@ function normalizeRestaurant(row) {
 		createdAt: String(row.created_at)
 	};
 }
+function normalizeAdminUser(row) {
+	return {
+		id: String(row.id),
+		name: String(row.name),
+		email: String(row.email),
+		city: row.city ? String(row.city) : "",
+		avatarUrl: row.avatar_url ? String(row.avatar_url) : `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(String(row.name || row.email))}`,
+		role: String(row.role || "user"),
+		createdAt: String(row.created_at)
+	};
+}
+function normalizeAdminReview(row) {
+	return {
+		id: Number(row.id),
+		userId: String(row.user_id),
+		restaurantId: Number(row.restaurant_id),
+		rating: Number(row.rating),
+		comment: String(row.comment),
+		status: String(row.status),
+		createdAt: String(row.created_at),
+		userName: row.user_name ? String(row.user_name) : "Foodie",
+		restaurantName: row.restaurant_name ? String(row.restaurant_name) : "Restaurante"
+	};
+}
 function normalizeReview(row) {
 	return {
 		id: Number(row.id),
@@ -44678,9 +44702,73 @@ async function adminDashboard() {
 		reviews: rows(await executeSql(`SELECT r.*, users.name AS user_name, restaurants.name AS restaurant_name
        FROM reviews r LEFT JOIN users ON users.id = r.user_id
        LEFT JOIN restaurants ON restaurants.id = r.restaurant_id
-       ORDER BY r.created_at DESC`)),
-		users: rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users ORDER BY created_at DESC"))
+       ORDER BY r.created_at DESC`)).map(normalizeAdminReview),
+		users: rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users ORDER BY created_at DESC")).map(normalizeAdminUser)
 	};
+}
+async function adminStats() {
+	const dashboard = await adminDashboard();
+	const totalUsers = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM users"))[0]?.total ?? 0);
+	const totalRestaurants = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM restaurants WHERE status != 'deleted'"))[0]?.total ?? 0);
+	const totalReviews = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM reviews"))[0]?.total ?? 0);
+	const pendingReviews = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM reviews WHERE status = 'reported'"))[0]?.total ?? 0);
+	const latestReviews = dashboard.reviews.filter((review) => review.status === "published").slice(0, 5);
+	const topRestaurants = [...dashboard.restaurants].filter((restaurant) => restaurant.status !== "deleted").sort((a, b) => b.avgRating - a.avgRating || b.reviewCount - a.reviewCount).slice(0, 3);
+	const reviewDays = rows(await executeSql(`WITH RECURSIVE days(offset) AS (
+        SELECT 6 UNION ALL SELECT offset - 1 FROM days WHERE offset > 0
+      )
+      SELECT date('now', '-' || offset || ' days') AS day,
+        (SELECT COUNT(*) FROM reviews WHERE date(created_at) = date('now', '-' || offset || ' days')) AS count
+      FROM days ORDER BY day ASC`)).map((row) => ({
+		day: String(row.day),
+		count: Number(row.count ?? 0)
+	}));
+	return {
+		totals: {
+			totalUsers,
+			totalRestaurants,
+			totalReviews,
+			pendingReviews
+		},
+		latestReviews,
+		topRestaurants,
+		reviewDays
+	};
+}
+async function adminUpdateUserRole(id, role) {
+	if (!rows(await executeSql("SELECT id FROM users WHERE id = ?", [id]))[0]) throw new DatabaseError("DATABASE_QUERY_FAILED", "Usuario no encontrado", 404);
+	await executeSql("UPDATE users SET role = ? WHERE id = ?", [role, id]);
+	return rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users WHERE id = ?", [id])).map(normalizeAdminUser)[0];
+}
+async function adminDeleteUser(id) {
+	await executeSql("DELETE FROM favorites WHERE user_id = ?", [id]);
+	await executeSql("DELETE FROM users WHERE id = ?", [id]);
+	return { id };
+}
+async function adminCreateRestaurant(input) {
+	const created = await executeSql(`INSERT INTO restaurants (name, description, address, city, cuisine_type, price_range, schedule, phone, cover_image_url, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, [
+		input.name,
+		input.description,
+		input.address,
+		input.city,
+		input.cuisineType,
+		input.priceRange,
+		input.schedule,
+		input.phone,
+		input.coverImageUrl ?? "",
+		input.status ?? "pending"
+	]);
+	return getRestaurant(Number(rows(created)[0].id));
+}
+async function adminSetRestaurantStatus(id, status) {
+	if (!rows(await executeSql("SELECT id FROM restaurants WHERE id = ?", [id]))[0]) throw new DatabaseError("DATABASE_QUERY_FAILED", "Restaurante no encontrado", 404);
+	await executeSql("UPDATE restaurants SET status = ? WHERE id = ?", [status, id]);
+	return getRestaurant(id);
+}
+async function adminCleanupDeletedReviews() {
+	await executeSql("DELETE FROM reviews WHERE status = 'deleted'");
+	return { cleaned: true };
 }
 async function adminUpdateRestaurant(id, input) {
 	const current = rows(await executeSql("SELECT * FROM restaurants WHERE id = ?", [id]))[0];
@@ -44763,6 +44851,22 @@ var RestaurantSchema = object$1({
 		"deleted"
 	]).optional()
 });
+var CreateRestaurantSchema = RestaurantSchema.required({
+	name: true,
+	description: true,
+	address: true,
+	city: true,
+	cuisineType: true,
+	priceRange: true,
+	schedule: true,
+	phone: true
+});
+var UserRoleSchema = object$1({ role: _enum(["user", "admin"]) });
+var RestaurantStatusSchema = object$1({ status: _enum([
+	"approved",
+	"pending",
+	"deleted"
+]) });
 function requireUser(c) {
 	return c.var.user;
 }
@@ -44844,6 +44948,42 @@ foodReviewRouter.get("/admin", async (c) => {
 		return handleDatabase(error$51, c);
 	}
 });
+foodReviewRouter.get("/admin/stats", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	try {
+		return c.json(apiSuccess(await adminStats()), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
+foodReviewRouter.patch("/admin/users/:id/role", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	const parsed = UserRoleSchema.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Rol de usuario no válido"), 400);
+	try {
+		return c.json(apiSuccess(await adminUpdateUserRole(c.req.param("id"), parsed.data.role)), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
+foodReviewRouter.delete("/admin/users/:id", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	try {
+		return c.json(apiSuccess(await adminDeleteUser(c.req.param("id"))), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
+foodReviewRouter.post("/admin/restaurants", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	const parsed = CreateRestaurantSchema.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Datos del restaurante no válidos"), 400);
+	try {
+		return c.json(apiSuccess(await adminCreateRestaurant(parsed.data)), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
 foodReviewRouter.patch("/admin/restaurants/:id", async (c) => {
 	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
 	const parsed = RestaurantSchema.safeParse(await c.req.json().catch(() => null));
@@ -44854,10 +44994,28 @@ foodReviewRouter.patch("/admin/restaurants/:id", async (c) => {
 		return handleDatabase(error$51, c);
 	}
 });
+foodReviewRouter.patch("/admin/restaurants/:id/status", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	const parsed = RestaurantStatusSchema.safeParse(await c.req.json().catch(() => null));
+	if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Estado del restaurante no válido"), 400);
+	try {
+		return c.json(apiSuccess(await adminSetRestaurantStatus(Number(c.req.param("id")), parsed.data.status)), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
 foodReviewRouter.delete("/admin/restaurants/:id", async (c) => {
 	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
 	try {
 		return c.json(apiSuccess(await adminDeleteRestaurant(Number(c.req.param("id")))), 200);
+	} catch (error$51) {
+		return handleDatabase(error$51, c);
+	}
+});
+foodReviewRouter.delete("/admin/reviews/deleted", async (c) => {
+	if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+	try {
+		return c.json(apiSuccess(await adminCleanupDeletedReviews()), 200);
 	} catch (error$51) {
 		return handleDatabase(error$51, c);
 	}

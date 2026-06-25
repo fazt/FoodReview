@@ -3,10 +3,16 @@ import { z } from "zod";
 import { apiFailure, apiSuccess } from "@repo/shared/http";
 import { DatabaseError } from "../_core/db";
 import {
+  adminCleanupDeletedReviews,
+  adminCreateRestaurant,
   adminDashboard,
   adminDeleteRestaurant,
+  adminSetRestaurantStatus,
   adminSetReviewStatus,
+  adminStats,
   adminUpdateRestaurant,
+  adminUpdateUserRole,
+  adminDeleteUser,
   createReview,
   getProfile,
   getRestaurant,
@@ -65,6 +71,20 @@ const RestaurantSchema = z.object({
   coverImageUrl: z.string().trim().max(500).optional(),
   status: z.enum(["approved", "pending", "deleted"]).optional()
 });
+
+const CreateRestaurantSchema = RestaurantSchema.required({
+  name: true,
+  description: true,
+  address: true,
+  city: true,
+  cuisineType: true,
+  priceRange: true,
+  schedule: true,
+  phone: true
+});
+
+const UserRoleSchema = z.object({ role: z.enum(["user", "admin"]) });
+const RestaurantStatusSchema = z.object({ status: z.enum(["approved", "pending", "deleted"]) });
 
 function requireUser(c: Context) {
   return c.var.user;
@@ -163,6 +183,51 @@ foodReviewRouter.get("/admin", async (c) => {
   }
 });
 
+
+foodReviewRouter.get("/admin/stats", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+
+  try {
+    return c.json(apiSuccess(await adminStats()), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
+foodReviewRouter.patch("/admin/users/:id/role", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+  const parsed = UserRoleSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Rol de usuario no válido"), 400);
+
+  try {
+    return c.json(apiSuccess(await adminUpdateUserRole(c.req.param("id"), parsed.data.role)), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
+foodReviewRouter.delete("/admin/users/:id", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+
+  try {
+    return c.json(apiSuccess(await adminDeleteUser(c.req.param("id"))), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
+foodReviewRouter.post("/admin/restaurants", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+  const parsed = CreateRestaurantSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Datos del restaurante no válidos"), 400);
+
+  try {
+    return c.json(apiSuccess(await adminCreateRestaurant(parsed.data)), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
 foodReviewRouter.patch("/admin/restaurants/:id", async (c) => {
   if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
   const parsed = RestaurantSchema.safeParse(await c.req.json().catch(() => null));
@@ -175,11 +240,35 @@ foodReviewRouter.patch("/admin/restaurants/:id", async (c) => {
   }
 });
 
+
+foodReviewRouter.patch("/admin/restaurants/:id/status", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+  const parsed = RestaurantStatusSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(apiFailure("INVALID_INPUT", "Estado del restaurante no válido"), 400);
+
+  try {
+    return c.json(apiSuccess(await adminSetRestaurantStatus(Number(c.req.param("id")), parsed.data.status)), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
 foodReviewRouter.delete("/admin/restaurants/:id", async (c) => {
   if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
 
   try {
     return c.json(apiSuccess(await adminDeleteRestaurant(Number(c.req.param("id")))), 200);
+  } catch (error) {
+    return handleDatabase(error, c);
+  }
+});
+
+
+foodReviewRouter.delete("/admin/reviews/deleted", async (c) => {
+  if (!requireAdmin(c)) return c.json(c.var.user ? forbidden() : unauthorized(), c.var.user ? 403 : 401);
+
+  try {
+    return c.json(apiSuccess(await adminCleanupDeletedReviews()), 200);
   } catch (error) {
     return handleDatabase(error, c);
   }

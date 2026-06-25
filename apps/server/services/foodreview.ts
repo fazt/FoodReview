@@ -55,6 +55,34 @@ function normalizeRestaurant(row: Row) {
   };
 }
 
+
+
+function normalizeAdminUser(row: Row) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    email: String(row.email),
+    city: row.city ? String(row.city) : "",
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(String(row.name || row.email))}`,
+    role: String(row.role || "user"),
+    createdAt: String(row.created_at)
+  };
+}
+
+function normalizeAdminReview(row: Row) {
+  return {
+    id: Number(row.id),
+    userId: String(row.user_id),
+    restaurantId: Number(row.restaurant_id),
+    rating: Number(row.rating),
+    comment: String(row.comment),
+    status: String(row.status),
+    createdAt: String(row.created_at),
+    userName: row.user_name ? String(row.user_name) : "Foodie",
+    restaurantName: row.restaurant_name ? String(row.restaurant_name) : "Restaurante"
+  };
+}
+
 function normalizeReview(row: Row) {
   return {
     id: Number(row.id),
@@ -251,9 +279,81 @@ export async function adminDashboard() {
        LEFT JOIN restaurants ON restaurants.id = r.restaurant_id
        ORDER BY r.created_at DESC`
     )
-  );
-  const users = rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users ORDER BY created_at DESC"));
+  ).map(normalizeAdminReview);
+  const users = rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users ORDER BY created_at DESC")).map(normalizeAdminUser);
   return { restaurants, reviews, users };
+}
+
+export async function adminStats() {
+  const dashboard = await adminDashboard();
+  const totalUsers = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM users"))[0]?.total ?? 0);
+  const totalRestaurants = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM restaurants WHERE status != 'deleted'"))[0]?.total ?? 0);
+  const totalReviews = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM reviews"))[0]?.total ?? 0);
+  const pendingReviews = Number(rows(await executeSql("SELECT COUNT(*) AS total FROM reviews WHERE status = 'reported'"))[0]?.total ?? 0);
+  const latestReviews = dashboard.reviews.filter((review) => review.status === "published").slice(0, 5);
+  const topRestaurants = [...dashboard.restaurants].filter((restaurant) => restaurant.status !== "deleted").sort((a, b) => b.avgRating - a.avgRating || b.reviewCount - a.reviewCount).slice(0, 3);
+  const reviewDays = rows(
+    await executeSql(
+      `WITH RECURSIVE days(offset) AS (
+        SELECT 6 UNION ALL SELECT offset - 1 FROM days WHERE offset > 0
+      )
+      SELECT date('now', '-' || offset || ' days') AS day,
+        (SELECT COUNT(*) FROM reviews WHERE date(created_at) = date('now', '-' || offset || ' days')) AS count
+      FROM days ORDER BY day ASC`
+    )
+  ).map((row) => ({ day: String(row.day), count: Number(row.count ?? 0) }));
+
+  return {
+    totals: { totalUsers, totalRestaurants, totalReviews, pendingReviews },
+    latestReviews,
+    topRestaurants,
+    reviewDays
+  };
+}
+
+export async function adminUpdateUserRole(id: string, role: "user" | "admin") {
+  const existing = rows(await executeSql("SELECT id FROM users WHERE id = ?", [id]))[0];
+  if (!existing) throw new DatabaseError("DATABASE_QUERY_FAILED", "Usuario no encontrado", 404);
+  await executeSql("UPDATE users SET role = ? WHERE id = ?", [role, id]);
+  return rows(await executeSql("SELECT id, name, email, city, avatar_url, role, created_at FROM users WHERE id = ?", [id])).map(normalizeAdminUser)[0];
+}
+
+export async function adminDeleteUser(id: string) {
+  await executeSql("DELETE FROM favorites WHERE user_id = ?", [id]);
+  await executeSql("DELETE FROM users WHERE id = ?", [id]);
+  return { id };
+}
+
+export async function adminCreateRestaurant(input: RestaurantInput) {
+  const created = await executeSql(
+    `INSERT INTO restaurants (name, description, address, city, cuisine_type, price_range, schedule, phone, cover_image_url, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    [
+      input.name,
+      input.description,
+      input.address,
+      input.city,
+      input.cuisineType,
+      input.priceRange,
+      input.schedule,
+      input.phone,
+      input.coverImageUrl ?? "",
+      input.status ?? "pending"
+    ]
+  );
+  return getRestaurant(Number(rows(created)[0].id));
+}
+
+export async function adminSetRestaurantStatus(id: number, status: string) {
+  const existing = rows(await executeSql("SELECT id FROM restaurants WHERE id = ?", [id]))[0];
+  if (!existing) throw new DatabaseError("DATABASE_QUERY_FAILED", "Restaurante no encontrado", 404);
+  await executeSql("UPDATE restaurants SET status = ? WHERE id = ?", [status, id]);
+  return getRestaurant(id);
+}
+
+export async function adminCleanupDeletedReviews() {
+  await executeSql("DELETE FROM reviews WHERE status = 'deleted'");
+  return { cleaned: true };
 }
 
 export async function adminUpdateRestaurant(id: number, input: Partial<RestaurantInput>) {

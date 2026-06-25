@@ -30,7 +30,42 @@ export type Review = {
   createdAt: string;
   userName: string;
   userAvatar: string;
+  restaurantName?: string;
   images: string[];
+};
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  city: string;
+  avatarUrl: string;
+  role: "user" | "admin";
+  createdAt: string;
+};
+
+export type AdminReview = {
+  id: number;
+  userId: string;
+  restaurantId: number;
+  rating: number;
+  comment: string;
+  status: string;
+  createdAt: string;
+  userName: string;
+  restaurantName: string;
+};
+
+export type AdminStats = {
+  totals: {
+    totalUsers: number;
+    totalRestaurants: number;
+    totalReviews: number;
+    pendingReviews: number;
+  };
+  latestReviews: AdminReview[];
+  topRestaurants: Restaurant[];
+  reviewDays: { day: string; count: number }[];
 };
 
 type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: { message: string } };
@@ -84,14 +119,46 @@ export async function updateProfile(body: Record<string, string>) {
 }
 
 export async function getAdminDashboard() {
-  return readData<{ restaurants: Restaurant[]; reviews: any[]; users: any[] }>(await apiFetch("/foodreview/admin"));
+  return readData<{ restaurants: Restaurant[]; reviews: AdminReview[]; users: AdminUser[] }>(await apiFetch("/foodreview/admin"));
 }
 
-export async function adminUpdateRestaurant(id: number, body: Record<string, string>) {
+export async function getAdminStats() {
+  return readData<AdminStats>(await apiFetch("/foodreview/admin/stats"));
+}
+
+export async function adminUpdateUserRole(id: string, role: "user" | "admin") {
+  return readData<AdminUser>(await apiFetch(`/foodreview/admin/users/${id}/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role })
+  }));
+}
+
+export async function adminDeleteUser(id: string) {
+  return readData<{ id: string }>(await apiFetch(`/foodreview/admin/users/${id}`, { method: "DELETE" }));
+}
+
+export async function adminCreateRestaurant(body: Partial<Restaurant>) {
+  return readData(await apiFetch("/foodreview/admin/restaurants", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }));
+}
+
+export async function adminUpdateRestaurant(id: number, body: Partial<Restaurant>) {
   return readData(await apiFetch(`/foodreview/admin/restaurants/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
+  }));
+}
+
+export async function adminSetRestaurantStatus(id: number, status: string) {
+  return readData(await apiFetch(`/foodreview/admin/restaurants/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status })
   }));
 }
 
@@ -105,4 +172,8 @@ export async function adminSetReviewStatus(id: number, status: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status })
   }));
+}
+
+export async function adminCleanupDeletedReviews() {
+  return readData<{ cleaned: boolean }>(await apiFetch("/foodreview/admin/reviews/deleted", { method: "DELETE" }));
 }
